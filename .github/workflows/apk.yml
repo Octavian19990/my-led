@@ -12,6 +12,16 @@ jobs:
       - name: Create project
         run: |
           mkdir -p p/app/src/main/java/my/led p/app/src/main/assets
+          mkdir -p p/app/src/main/res/drawable
+          cat > p/app/src/main/res/drawable/icon.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#0E0A1C" android:pathData="M0,0h108v108h-108z"/>
+            <path android:strokeColor="#55FF2EA0" android:strokeWidth="18" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M40,30V74H72"/>
+            <path android:strokeColor="#FF2EA0" android:strokeWidth="9" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M40,30V74H72"/>
+            <path android:strokeColor="#FFE3F3" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M40,30V74H72"/>
+            <path android:fillColor="#7C5CFF" android:pathData="M68,38m-7,0a7,7 0,1 1,14 0a7,7 0,1 1,-14 0"/>
+          </vector>
+          EOF
           cat > p/settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
@@ -22,7 +32,7 @@ jobs:
           android {
             namespace 'my.led'
             compileSdk 34
-            defaultConfig { applicationId 'my.led'; minSdk 31; targetSdk 34; versionCode 1; versionName '1' }
+            defaultConfig { applicationId 'my.led'; minSdk 31; targetSdk 34; versionCode 1; versionName '1.0' }
           }
           EOF
           cat > p/app/src/main/AndroidManifest.xml <<'EOF'
@@ -36,11 +46,13 @@ jobs:
             <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
             <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
             <uses-permission android:name="android.permission.WAKE_LOCK"/>
-            <application android:label="Моя лента" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
-              <activity android:name=".Main" android:exported="true" android:launchMode="singleTask">
+            <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+            <queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>
+            <application android:label="Lumo PRO" android:icon="@drawable/icon" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+              <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|uiMode|density">
                 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
               </activity>
-              <service android:name=".Keep" android:foregroundServiceType="microphone|connectedDevice"/>
+              <service android:name=".Keep" android:foregroundServiceType="microphone|connectedDevice|mediaProjection"/>
             </application>
           </manifest>
           EOF
@@ -49,11 +61,13 @@ jobs:
           import android.app.*; import android.content.*; import android.os.*;
           public class Keep extends Service {
             PowerManager.WakeLock w;
+            static Runnable then;
             public IBinder onBind(Intent i) { return null; }
             public int onStartCommand(Intent i, int f, int id) {
               getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("k", "Лента", NotificationManager.IMPORTANCE_LOW));
               PendingIntent p = PendingIntent.getActivity(this, 0, new Intent(this, Main.class), PendingIntent.FLAG_IMMUTABLE);
-              startForeground(1, new Notification.Builder(this, "k").setContentTitle("Моя лента работает").setSmallIcon(android.R.drawable.ic_media_play).setContentIntent(p).build(), 128 | 16);
+              startForeground(1, new Notification.Builder(this, "k").setContentTitle("Lumo PRO работает").setSmallIcon(android.R.drawable.ic_media_play).setContentIntent(p).build(), 128 | 16 | (then != null ? 32 : 0));
+              if (then != null) { then.run(); then = null; }
               if (w == null) { w = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "led:k"); w.acquire(); }
               return START_NOT_STICKY;
             }
@@ -62,7 +76,7 @@ jobs:
           EOF
           cat > p/app/src/main/java/my/led/Main.java <<'EOF'
           package my.led;
-          import android.app.Activity; import android.bluetooth.*; import android.bluetooth.le.*; import android.content.*; import android.os.*; import android.webkit.*; import java.util.UUID;
+          import android.app.Activity; import android.bluetooth.*; import android.bluetooth.le.*; import android.content.*; import android.os.*; import android.webkit.*; import java.util.UUID; import android.media.*; import android.media.projection.*; import android.speech.*;
           public class Main extends Activity {
             WebView web; BluetoothGatt gatt; BluetoothGattCharacteristic ch; boolean scanning; byte[] next;
             final Handler h = new Handler(Looper.getMainLooper());
@@ -121,12 +135,156 @@ jobs:
               for (int i = 0; i < a.length; i++) d[i] = (byte) Integer.parseInt(a[i]);
               h.post(() -> { next = d; h.removeCallbacks(flush); flush.run(); });
             }
-            protected void onDestroy() { if (gatt != null) gatt.close(); stopService(new Intent(this, Keep.class)); super.onDestroy(); }
+            MediaProjection proj; volatile boolean rec; SpeechRecognizer sr;
+            void js(String code) { h.post(() -> web.evaluateJavascript(code, null)); }
+            @JavascriptInterface public void capture() {
+              h.post(() -> startActivityForResult(getSystemService(MediaProjectionManager.class).createScreenCaptureIntent(), 2));
+            }
+            protected void onActivityResult(int req, int res, Intent data) {
+              if (req != 2) return;
+              if (res != RESULT_OK) { js("window.__cap(false)"); return; }
+              Keep.then = () -> {
+                try {
+                  proj = getSystemService(MediaProjectionManager.class).getMediaProjection(res, data);
+                  proj.registerCallback(new MediaProjection.Callback() { public void onStop() { rec = false; js("window.__cap(false)"); } }, h);
+                  record();
+                  js("window.__cap(true)");
+                } catch (Exception e) { js("window.__cap(false)"); }
+              };
+              startForegroundService(new Intent(this, Keep.class));
+            }
+            void record() {
+              AudioPlaybackCaptureConfiguration cfg = new AudioPlaybackCaptureConfiguration.Builder(proj)
+                .addMatchingUsage(AudioAttributes.USAGE_MEDIA).addMatchingUsage(AudioAttributes.USAGE_GAME).addMatchingUsage(AudioAttributes.USAGE_UNKNOWN).build();
+              AudioRecord r = new AudioRecord.Builder().setAudioPlaybackCaptureConfig(cfg)
+                .setAudioFormat(new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(44100).setChannelMask(AudioFormat.CHANNEL_IN_MONO).build())
+                .setBufferSizeInBytes(16384).build();
+              r.startRecording();
+              rec = true;
+              new Thread(() -> {
+                short[] pcm = new short[1024]; double[] re = new double[1024], im = new double[1024], sm = new double[256];
+                long last = 0;
+                while (rec) {
+                  if (r.read(pcm, 0, 1024) < 1024) continue;
+                  if (System.currentTimeMillis() - last < 70) continue;
+                  last = System.currentTimeMillis();
+                  for (int i = 0; i < 1024; i++) {
+                    double a = 2 * Math.PI * i / 1024;
+                    re[i] = pcm[i] / 32768.0 * (0.42 - 0.5 * Math.cos(a) + 0.08 * Math.cos(2 * a)); im[i] = 0;
+                  }
+                  fft(re, im);
+                  StringBuilder out = new StringBuilder();
+                  for (int i = 0; i < 256; i++) {
+                    sm[i] = 0.3 * sm[i] + 0.7 * Math.hypot(re[i], im[i]) / 1024;
+                    double v = (20 * Math.log10(sm[i] + 1e-12) + 100) * 255 / 70;
+                    out.append((int) Math.max(0, Math.min(255, v))).append(',');
+                  }
+                  out.setLength(out.length() - 1);
+                  js("window.__spec('" + out + "')");
+                }
+                r.release();
+              }).start();
+            }
+            static void fft(double[] re, double[] im) {
+              int n = re.length;
+              for (int i = 1, j = 0; i < n; i++) {
+                int bit = n >> 1;
+                for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+                j ^= bit;
+                if (i < j) { double t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+              }
+              for (int len = 2; len <= n; len <<= 1) {
+                double a = -2 * Math.PI / len;
+                for (int i = 0; i < n; i += len) for (int k = 0; k < len / 2; k++) {
+                  double c = Math.cos(a * k), s = Math.sin(a * k);
+                  int p = i + k, q = p + len / 2;
+                  double x = re[q] * c - im[q] * s, y = re[q] * s + im[q] * c;
+                  re[q] = re[p] - x; im[q] = im[p] - y; re[p] += x; im[p] += y;
+                }
+              }
+            }
+            @JavascriptInterface public void listen() {
+              h.post(() -> {
+                if (sr != null) sr.destroy();
+                sr = SpeechRecognizer.createSpeechRecognizer(this);
+                sr.setRecognitionListener(new RecognitionListener() {
+                  public void onResults(Bundle b) {
+                    java.util.ArrayList<String> l = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    String t = l == null || l.isEmpty() ? "" : l.get(0).replaceAll("[^\\p{L}\\p{N} ]", "");
+                    js("window.__voice('" + t + "')");
+                  }
+                  public void onError(int e) { js("window.__voice('')"); }
+                  public void onReadyForSpeech(Bundle b) {} public void onBeginningOfSpeech() {} public void onRmsChanged(float v) {}
+                  public void onBufferReceived(byte[] b) {} public void onEndOfSpeech() {} public void onPartialResults(Bundle b) {} public void onEvent(int t, Bundle b) {}
+                });
+                sr.startListening(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                  .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                  .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU"));
+              });
+            }
+            protected void onDestroy() { rec = false; if (proj != null) proj.stop(); if (sr != null) sr.destroy(); if (gatt != null) gatt.close(); stopService(new Intent(this, Keep.class)); super.onDestroy(); }
             public void onBackPressed() { moveTaskToBack(true); }
           }
           EOF
+          cat > extra.html <<'EOF'
+          <style>.g{grid-template-columns:repeat(3,minmax(0,1fr))}button{min-width:0;overflow-wrap:anywhere}</style>
+          <script>
+          (()=>{
+          const ui=document.createElement('div');
+          ui.innerHTML='<h2>Источник звука</h2><div class="g"><button id="smic" class="on">Микрофон</button><button id="sint">Звук телефона</button></div>';
+          $('mus').prepend(ui);
+          let inner=false,want=null;const spec=new Uint8Array(512);
+          window.__spec=v=>spec.set(v.split(',').map(Number));
+          const mic=[...all('[data-m]')].map(b=>[b,b.onclick]);
+          const run=(m,b)=>{stop();dim=1;an={getByteFrequencyData:d=>d.set(spec)};data=new Uint8Array(512);mode=m;b.classList.add('on');timer=setInterval(tick,80)};
+          let have=false;
+          window.__cap=ok=>{have=ok;if(!ok){say('Захват звука не разрешён.');return}say('Слушаю звук телефона.');if(want)run(...want)};
+          mic.forEach(([b,old])=>b.onclick=()=>{if(!inner)return old.call(b);want=[b.dataset.m,b];have?run(...want):Android.capture()});
+          const src=v=>{inner=v;stop();$('smic').classList.toggle('on',!v);$('sint').classList.toggle('on',v)};
+          $('smic').onclick=()=>src(false);$('sint').onclick=()=>src(true);
+          
+          const v=document.createElement('div');
+          v.innerHTML='<div class="g" style="grid-template-columns:1fr 1fr"><button id="vo">🎤 Команда</button><button id="vl">Слушать всегда</button></div>';
+          $('br').previousElementSibling.before(v);
+          let loop=false;
+          $('vo').onclick=()=>Android.listen();
+          $('vl').onclick=()=>{loop=!loop;$('vl').classList.toggle('on',loop);if(loop)Android.listen()};
+          const C={'красн':'#ff0000','оранж':'#ff6a00','желт':'#ffd000','салат':'#80ff00','зелен':'#00ff00','бирюз':'#00ffcc','голуб':'#00a2ff','син':'#0000ff','фиолет':'#8b00ff','сирен':'#b57bff','пурпур':'#c000ff','розов':'#ff0080','малинов':'#ff0040','бел':'#ffffff','тепл':'#ffb46b','холодн':'#c8dcff','золот':'#ffb000','коралл':'#ff5040','мятн':'#60ffb0','лаймов':'#bfff00','персик':'#ff9060','лавандов':'#9080ff','изумруд':'#00c060','бордов':'#800020','небесн':'#60c0ff'};
+          const num=t=>+(t.match(/\d+/)||[0])[0];
+          const range=(id,x)=>{$(id).value=x;$(id).dispatchEvent(new Event('input'))};
+          const click=q=>document.querySelector(q)?.click();
+          function cmd(t){
+            t=t.toLowerCase().replace(/ё/g,'е');say('Услышал: '+t);
+            const has=r=>new RegExp(r).test(t);
+            if(has('через')&&num(t)){const m=num(t)*(has('час')?60:1);sleepLen=m*60000;sleepEnd=Date.now()+sleepLen;dim=1;awake();return say('Выключу через '+m+' мин.')}
+            if(has('отмен.*таймер'))return click('[data-z="0"]');
+            if(has('выключ|погас|спокойной'))return power(false);
+            if(has('^включи( свет| ленту)?$|зажги|доброе утро'))return power(true);
+            if(has('стоп|хватит|останови'))return click('#sx');
+            if(has('чувствительн'))return range('sens',num(t)||+$('sens').value+(has('меньш|ниже|убав')?-2:2));
+            if(has('быстрее|медленнее'))return range('spd',+$('spd').value+(has('быстр')?2:-2));
+            if(has('максим'))return range('br',100);
+            if(has('минимум|ночник'))return range('br',5);
+            if(has('ярче|прибав'))return range('br',+$('br').value+20);
+            if(has('темнее|тусклее|убав'))return range('br',+$('br').value-20);
+            if(has('яркост|процент'))return range('br',num(t));
+            if(has('случайн|любой|удиви'))return click('#rnd');
+            if(has('запомни|сохрани'))return click('#save');
+            if(has('микрофон'))return click('#smic');
+            if(has('звук телефона|внутренн'))return click('#sint');
+            if(has('полици|сгу|мигалк|скорая'))return click(has('плавн')?'[data-p="soft"]':has('тройн')?'[data-p="triple"]':has('двойн')?'[data-p="double"]':'[data-p="auto"]');
+            for(const[k,n]of Object.entries(FX))if(t.includes(n.toLowerCase()))return click(`[data-f="${k}"]`);
+            for(const[k,n]of Object.entries(MUS))if(t.includes(n.toLowerCase().replace(/ё/g,'е')))return click(`[data-m="${k}"]`);
+            if(has('музык'))return click('[data-m="dj"]');
+            for(const[k,h]of Object.entries(C))if(t.includes(k))return color(h);
+            say('Не понял: '+t);
+          }
+          window.__voice=(t)=>{if(t)cmd(t);if(loop)setTimeout(()=>Android.listen(),700)};
+          })();
+          </script>
+          EOF
           cat > shim.py <<'EOF'
-          s = open('index.html', encoding='utf-8').read()
+          s = open('index.html', encoding='utf-8').read().replace('Моя лента', 'Lumo PRO')
           shim = """<script>
           (()=>{let ok,no,dev;
           const chr={writeValueWithoutResponse:async b=>Android.write(Array.from(b).join(','))};
@@ -138,7 +296,9 @@ jobs:
           </script>
           """
           i = s.index('<script>')
-          open('p/app/src/main/assets/index.html', 'w', encoding='utf-8').write(s[:i] + shim + s[i:])
+          out = s[:i] + shim + s[i:]
+          j = out.rindex('</body>')
+          open('p/app/src/main/assets/index.html', 'w', encoding='utf-8').write(out[:j] + open('extra.html', encoding='utf-8').read() + out[j:])
           EOF
           python3 shim.py
       - run: gradle -p p assembleDebug
