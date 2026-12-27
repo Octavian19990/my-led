@@ -3,32 +3,54 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Моя лента</title>
 <style>
-:root{--c:#ff2ea0;color-scheme:dark}
-*{box-sizing:border-box}
-body{margin:0 auto;max-width:480px;padding:16px 16px 96px;background:#100d1a;color:#f4f1fb;font:16px system-ui,sans-serif}
-header{border-radius:28px;padding:18px;background:radial-gradient(120% 140% at 50% 0,var(--c),#1b1729 72%)}
-header b{font-size:28px;display:block}
-#st{min-height:20px;margin:6px 0 14px}
-button,input,select{font:inherit;color:inherit}
-button,select,input[type=time]{background:#231e33;border:2px solid transparent;border-radius:14px;padding:13px 6px;width:100%}
-button.on{border-color:var(--c);background:#332a4a}
+:root{--c:#ff2ea0;color-scheme:dark;--card:#ffffff0d;--line:#ffffff17}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0 auto;max-width:480px;padding:14px 14px 110px;background:#08070f;color:#f5f3ff;font:16px system-ui,sans-serif;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:-20% -20% 45%;background:radial-gradient(closest-side,var(--c),transparent);opacity:.28;z-index:-1;transition:background .15s}
 [hidden]{display:none!important}
-.g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
-h2{font-size:17px;margin:22px 0 6px}
-input[type=range]{width:100%;accent-color:var(--c);height:36px}
-input[type=color]{width:100%;height:90px;border:0;background:none}
-.sw button{height:48px}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:4px;padding:8px;background:#1b1729}
-nav button{font-size:13px;padding:12px 0}
-meter{width:100%}
-.r{display:flex;gap:8px;align-items:center;margin:8px 0}
-.r span{flex:1}.r button{width:auto;padding:10px 14px}
+button,input,select{font:inherit;color:inherit}
+button,select,input[type=time]{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:13px 6px;width:100%;min-width:0;transition:transform .12s,box-shadow .25s}
+select{background:#1a1728}
+button:active{transform:scale(.94)}
+button.on{border-color:var(--c);box-shadow:0 0 18px -4px var(--c),inset 0 0 22px -12px var(--c)}
+header,.card{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:14px}
+header b{font-size:26px;letter-spacing:-.5px}
+#st{min-height:20px;margin:2px 0 8px;opacity:.65;font-size:14px}
+#room{width:100%;display:block;border-radius:20px;background:#0c0a15}
+#trail{width:100%;height:8px;border-radius:4px;display:block;margin:8px 0}
+.g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:9px 0}
+#pon{background:var(--c);border:0;color:#fff;text-shadow:0 1px 3px #000a;box-shadow:0 6px 24px -8px var(--c)}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:1.6px;opacity:.55;margin:22px 4px 8px}
+.card{margin-top:12px}.card h2{margin-top:2px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:14px;border-radius:7px;background:linear-gradient(90deg,#ffffff12,var(--c));margin:10px 0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 0 14px var(--c)}
+#wheel{width:min(76vw,300px);aspect-ratio:1;border-radius:50%;margin:24px auto;touch-action:none;background:radial-gradient(closest-side,#fff,#fff0),conic-gradient(red,#ff0,#0f0,#0ff,#00f,#f0f,red);box-shadow:0 0 60px -10px var(--c),0 0 0 7px #ffffff10}
+.g.sw{grid-template-columns:repeat(6,1fr)}.sw button{aspect-ratio:1;border-radius:50%;padding:0;border:2px solid #fff3}
+#fxl,#ml,#sp{grid-template-columns:1fr 1fr}
+#fxl button,#ml button,#sp button{height:82px;text-align:left;padding:14px;font-weight:600;position:relative;--g:var(--c),#7c5cff}
+#fxl button::before,#ml button::before,#sp button::before{content:"";position:absolute;left:14px;right:14px;top:13px;height:5px;border-radius:3px;background:linear-gradient(90deg,var(--g));box-shadow:0 0 12px #fff3}
+[data-f=rainbow]{--g:red,#ff0,#0f0,#0ff,#00f,#f0f!important}
+[data-f=candle]{--g:#ff6a00,#ffd27a!important}[data-f=ocean]{--g:#0051ff,#00e5c3!important}
+[data-f=sunset]{--g:#ff2e7e,#ffb020!important}[data-f=aurora]{--g:#20e39a,#31b6ff,#8b5cff!important}
+[data-f=party]{--g:#ff3ea5,#ffd83d,#3dff8b!important}[data-f=heart]{--g:#70001c,#ff1f4b!important}
+[data-f=storm]{--g:#101c78,#fff!important}
+meter{width:100%;height:18px}
+.r{display:flex;gap:8px;align-items:center;margin:8px 0}.r span{flex:1}.r button{width:auto;padding:10px 14px}
+nav{position:fixed;bottom:10px;left:8px;right:8px;max-width:464px;margin:auto;display:flex;gap:2px;padding:6px;background:#171424ee;border:1px solid var(--line);border-radius:26px;backdrop-filter:blur(14px)}
+nav button{border:0;background:none;font-size:11px;padding:7px 0}
+nav button::before{display:block;font-size:20px}
+[data-t=color]::before{content:"🎨"}[data-t=fx]::before{content:"✨"}[data-t=mus]::before{content:"🎵"}[data-t=sgu]::before{content:"🚨"}[data-t=time]::before{content:"🌙"}[data-t=set]::before{content:"⚙️"}
 </style></head><body>
 <header><b>Моя лента</b><p id="st">Закройте LED Pilot и подключите ленту.</p>
+<svg id="room" viewBox="0 0 320 120" aria-hidden="true">
+<g style="filter:drop-shadow(0 0 9px var(--c)) drop-shadow(0 0 22px var(--c))"><path d="M30 84H236" stroke="var(--c)" stroke-width="4" stroke-linecap="round"/></g>
+<g fill="#1d1930"><rect x="24" y="44" width="12" height="62" rx="5"/><rect x="30" y="66" width="210" height="16" rx="8"/><rect x="42" y="56" width="50" height="16" rx="8" fill="#2a2544"/><rect x="34" y="88" width="8" height="18"/><rect x="226" y="88" width="8" height="18"/><rect x="262" y="70" width="34" height="36" rx="6"/></g>
+<circle cx="279" cy="56" r="11" fill="var(--c)" opacity=".85"/><path d="M0 106H320" stroke="#ffffff1c"/></svg>
+<canvas id="trail" width="160" height="1"></canvas>
 <div class="g"><button id="con">Подключить</button><button id="pon">Включить</button><button id="poff">Выключить</button></div></header>
-<h2>Яркость</h2><input type="range" id="br" min="2" max="100" value="60">
+<div class="card"><h2>Яркость</h2><input type="range" id="br" min="2" max="100" value="60"></div>
 
-<section id="color"><input type="color" id="col" value="#ff2ea0">
+<section id="color"><input type="color" id="col" value="#ff2ea0" hidden><div id="wheel" role="img" aria-label="Цветовое колесо"></div>
 <div class="g sw" id="sw"></div>
 <h2>Мои цвета</h2><div class="g sw" id="fav"></div>
 <div class="g"><button id="save">Запомнить</button><button id="rnd">Случайный</button><button id="clr">Очистить</button></div></section>
@@ -92,15 +114,27 @@ $('con').onclick=async()=>{
   }catch(e){say('Не подключилось: '+e.message)}
 };
 function stop(){
+  fade++;
   mode=null;clearInterval(timer);stream?.getTracks().forEach(t=>t.stop());stream=null;ctx?.close();ctx=null;
   all('[data-m],[data-f],[data-p]').forEach(b=>b.classList.remove('on'));
 }
-async function power(on){
+let fade=0;
+async function power(on,soft=true){
+  const from=dim;
   if(!ch&&dev)try{await link()}catch(e){}
   if(!ch){say('Лента не подключена.');return}
-  if(!on){stop();await wait(150)}
-  await send([0x69,0x96,0x02,0x01,on?1:0]);
-  if(on){await wait(100);paint(rgb())}
+  stop();const id=++fade;
+  if(on){
+    dim=soft?0:dim;paint(rgb());await wait(120);
+    await send([0x69,0x96,0x02,0x01,1]);await wait(120);
+    if(!soft){paint(rgb());return}
+  }
+  const start=on?0:from,end=on?1:0;
+  for(let i=1;i<=30;i++){
+    if(id!==fade)return;
+    dim=start+(end-start)*i/30;paint(rgb());await wait(65);
+  }
+  if(!on){await send([0x69,0x96,0x02,0x01,0]);dim=1}
 }
 $('pon').onclick=()=>{dim=1;power(true)};$('poff').onclick=()=>power(false);
 function color(h){stop();$('col').value=h;dim=1;paint(rgb());store('col',h)}
@@ -117,17 +151,19 @@ $('clr').onclick=()=>{favs=[];store('fav',favs);swatches('fav',favs)};
 $('rnd').onclick=()=>color('#'+hsv(Math.random()*360).map(v=>v.toString(16).padStart(2,'0')).join(''));
 
 const FX={rainbow:'Радуга',breath:'Дыхание',candle:'Свеча',ocean:'Океан',sunset:'Закат',aurora:'Сияние',party:'Вечеринка',heart:'Сердцебиение',storm:'Гроза'};
+let cur=[0,0,0],party=0;
+function soft(c,k=1,a=.06){cur=cur.map((v,i)=>v+(c[i]*k-v)*a);paint(cur)}
 function fx(m){
   const t=(Date.now()-t0)/1000*$('spd').value/4,w=(Math.sin(t)+1)/2;
-  if(m==='rainbow')paint(hsv(t*40%360));
-  if(m==='breath')paint(rgb(),.05+.95*w);
-  if(m==='candle')paint([255,110+Math.random()*30,10],.45+Math.random()*.4);
-  if(m==='ocean')paint(hsv(180+60*w),.5+.5*(Math.sin(t*1.7)+1)/2);
-  if(m==='sunset')paint(hsv((330+60*w)%360));
-  if(m==='aurora')paint(hsv(120+160*w),.3+.7*(Math.sin(t*.6)+1)/2);
-  if(m==='party')paint(hsv(Math.floor(t*3)*97%360));
-  if(m==='heart'){const p=t%1.6;paint([255,0,30],p<.15||(p>.3&&p<.45)?1:.08)}
-  if(m==='storm'){const f=Math.random()<.03;paint(f?[255,255,255]:[10,20,120],f?1:.35)}
+  if(m==='rainbow')soft(hsv(t*40%360));
+  if(m==='breath')soft(rgb(),.05+.95*w);
+  if(m==='candle')soft([255,110+Math.random()*30,10],.5+Math.random()*.35,.025);
+  if(m==='ocean')soft(hsv(180+60*w),.5+.5*(Math.sin(t*1.7)+1)/2);
+  if(m==='sunset')soft(hsv((330+60*w)%360));
+  if(m==='aurora')soft(hsv(120+160*w),.3+.7*(Math.sin(t*.6)+1)/2);
+  if(m==='party')soft(hsv(Math.floor(t)*97%360),1,.025);
+  if(m==='heart'){const p=t%1.6;soft([255,0,30],p<.15||(p>.3&&p<.45)?1:.08,.15)}
+  if(m==='storm'){const f=Math.random()<.03;soft(f?[255,255,255]:[10,20,120],f?1:.35,f?.35:.03)}
 }
 const MUS={dj:'Авто-диджей',drop:'Дроп',drums:'Ударные',tempo:'В темп',pulse:'Вспышки',beat:'Смена цвета',glow:'Плавно',boom:'Взрыв цвета',eq:'Эквалайзер',strobe:'Стробоскоп',police:'Две стороны',fire:'Огонь',rain:'Радуга',vu:'Громкость'};
 function tick(){
@@ -174,7 +210,7 @@ function tick(){
 function buttons(box,list,key,run){
   for(const[k,v]of Object.entries(list)){const b=document.createElement('button');b.textContent=v;b.dataset[key]=k;b.onclick=()=>run(k,b);$(box).append(b)}
 }
-buttons('fxl',FX,'f',(m,b)=>{stop();dim=1;t0=Date.now();mode=m;b.classList.add('on');timer=setInterval(()=>fx(m),100)});
+buttons('fxl',FX,'f',(m,b)=>{stop();dim=1;t0=Date.now();mode=m;b.classList.add('on');cur=[0,0,0];timer=setInterval(()=>fx(m),30)});
 buttons('ml',MUS,'m',async(m,b)=>{
   stop();dim=1;
   try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}catch(e){say('Разрешите микрофон.');return}
@@ -208,7 +244,7 @@ $('add').onclick=()=>{
   rules.push({t:$('tm').value,d:[...days],a:$('act').value});store('rules',rules);list();awake();say('Расписание добавлено.');
 };
 async function dawn(){
-  stop();dim=.02;await power(true);
+  stop();dim=.02;await power(true,false);
   mode='dawn';t0=Date.now();
   timer=setInterval(()=>{const k=Math.min(1,(Date.now()-t0)/600000);dim=1;paint([255,80+150*k,20+160*k],.03+.97*k);if(k===1)stop()},1000);
 }
@@ -261,5 +297,15 @@ function sgu(m){
 }
 buttons('sp',Object.fromEntries(Object.entries(SP).map(([k,v])=>[k,v[0]])),'p',(m,b)=>{stop();dim=1;t0=Date.now();left=-1;mode=m;b.classList.add('on');timer=setInterval(()=>sgu(m),30)});
 $('sx').onclick=async()=>{stop();await wait(100);paint(rgb())};
+function pick(e){
+  const r=$('wheel').getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
+  const h=(Math.atan2(x,-y)*180/Math.PI+360)%360,sat=Math.min(1,Math.hypot(x,y)/(r.width/2));
+  color('#'+hsv(h).map(v=>Math.round(255-(255-v)*sat).toString(16).padStart(2,'0')).join(''));
+}
+$('wheel').onpointerdown=e=>{$('wheel').setPointerCapture(e.pointerId);pick(e)};
+$('wheel').onpointermove=e=>{if(e.buttons)pick(e)};
+document.documentElement.style.setProperty('--c',$('col').value);
+const tr=$('trail').getContext('2d');
+setInterval(()=>{tr.drawImage($('trail'),-1,0);tr.fillStyle=document.documentElement.style.getPropertyValue('--c');tr.fillRect(159,0,1,1)},80);
 list();awake();
 </script></body></html>
